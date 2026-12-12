@@ -2,7 +2,7 @@
 
 | Versão | O que é | Situação | Decisão |
 |---|---|---|---|
-| V1 | Demo dos autores + comparação I3D × MediaPipe × mãos em Libras | Em andamento (demo concluída) | — |
+| V1 | Demo dos autores + comparação I3D × MediaPipe × mãos em Libras | Em andamento (demo e MediaPipe concluídos) | — |
 | V2 | Pós-processamento de Rastgoo et al. (2024) (código em reproducao-comum) | Em andamento (parte sintética concluída) | — |
 
 ## V1 — andamento
