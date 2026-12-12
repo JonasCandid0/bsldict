@@ -31,4 +31,13 @@
 - Código: reproducao-comum, commit aaba595 (reproducao_comum/pos_processamento/rastgoo.py; reimplementação a partir da Seção 3.3 do artigo, sem código dos autores).
 - Ambiente: micromamba `comum` (Python 3.11.18, NumPy 2.4.6, pytest 9.2); 12 testes passando.
 - DECISÕES PRÓPRIAS: (1) além da sequência de rótulos do artigo, a função devolve início e fim de cada sinal em quadros (janela ancorada no quadro central); (2) classificador simulado no teste: logit proporcional à fração de quadros de cada classe na janela + ruído gaussiano.
-- Protocolo: 100 sequências de 20 sinais concatenados (45 a 80 quadros cada), 100 classes, janela 50, passo 1, sementes fixas; ruído 0 a 1,0 × limiar
+- Protocolo: 100 sequências de 20 sinais concatenados (45 a 80 quadros cada), 100 classes, janela 50, passo 1, sementes fixas; ruído 0 a 1,0 × limiar 0,3 a 0,8.
+- Resultado (resultados/etapa2_v2/metricas_sintetico.csv no reproducao-comum):
+  - limiar 0,51: 100% de sequências exatas com ruído ≤ 0,25; 98% com 0,5; 72% com 0,75; 20% com 1,0;
+  - limiar baixo (0,3) cria sinais a mais por oscilação na transição (WER até 160%);
+  - limiar alto (0,7–0,8) elimina os erros, mas o erro de fronteira sobe de ~6 para ~10–13 quadros.
+- Leitura: o 0,51 do artigo só serve com classificador confiante; em Libras (I3D treinado em BSL) o limiar deverá ser ajustado na validação (Etapa 4).
+- Limitação: classificador simulado, sem coarticulação; os níveis de ruído não foram calibrados por um modelo real.
+
+### Falta
+- Aplicar a função sobre saídas por quadro de vídeo contínuo de Libras (depende da amostra de Libras).
