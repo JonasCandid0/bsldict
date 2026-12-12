@@ -18,9 +18,18 @@
 - Saída: resultados/etapa2_v1/demo_apple.mp4 e .gif.
 - Observação: as opções --viz_with_dict, --gen_gif e --slide_materials usam type=bool, então "0" não desliga nada (defeito do código original, sem efeito na detecção).
 
+### Parte 2: extração MediaPipe, braço (b) (concluída em 12/12/2026)
+- Código: reproducao-comum, commit 48f2b0d (reproducao_comum/extracao/mediapipe_holistic.py).
+- Ambiente: micromamba `mediapipe` (Python 3.11, MediaPipe 1.4.0, opencv-contrib-python-headless, libegl/libgles/libglvnd do conda-forge). Rodar com LD_LIBRARY_PATH=$CONDA_PREFIX/lib.
+- Modelo: holistic_landmarker.task (13 MB, float16, Hugging Face litert-community), em ~/dados/modelos.
+- Diferença em relação a Moryossef et al. 2023: MediaPipe 1.4.0 não tem mais o Holistic legado; usado o HolisticLandmarker (Tasks). Mesmos 75 pontos (33 corpo + 21 + 21 mãos); face fora por padrão.
+- Teste no vídeo da demo (BSL, 174 quadros, 256x256, 25 qps): 12,6 ms/quadro na CPU (79,6 qps, 3,2x o tempo real); corpo 100%, mão esq. 100%, mão dir. 96% dos quadros.
+- Pendente: o log avisa "NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI". O vídeo de teste é quadrado; conferir as coordenadas em vídeo retangular (Libras) desenhando os pontos antes de extrair o corpus.
+
+
 ### Falta
 - Medir o tempo do HaMeR por quadro e decidir o braço (c).
-- Instalar e testar o MediaPipe.
+- Instalar e testar o MediaPipe (feito em 12/12; ver "Parte 2" acima).
 - Amostra de Libras (V-LIBRASIL fora do ar em 12/12; alternativa: MINDS-Libras).
 - Extrair as três representações, comparar num sinalizante não visto.
 - Histograma de confiança do I3D em Libras (para o limiar do artigo 5).
@@ -41,3 +50,4 @@
 
 ### Falta
 - Aplicar a função sobre saídas por quadro de vídeo contínuo de Libras (depende da amostra de Libras).
+
