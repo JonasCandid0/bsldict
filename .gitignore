@@ -7,3 +7,4 @@ bsldict/videos_original/
 models/i3d.pth.tar
 models/mlp.pth.tar
 models/i3d_mlp.pth.tar
+demo/tmp-*.mp4

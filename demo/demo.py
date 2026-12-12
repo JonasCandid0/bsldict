@@ -134,7 +134,7 @@ def main(
         # Forward pass
         out = model(inp)
         continuous_features = np.append(
-            continuous_features, out["embds"].cpu().detach().squeeze(2).squeeze(2).squeeze(2).numpy(), axis=0
+            continuous_features, out["embds"].cpu().detach().flatten(1).numpy(), axis=0
         )
     # Compute distance between continuous and dictionary features
     dst = pairwise_distances(continuous_features, dict_features, metric="cosine")

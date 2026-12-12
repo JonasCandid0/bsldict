@@ -156,8 +156,7 @@ def fig2data(fig):
     """
     # draw the renderer
     fig.canvas.draw()
-    w, h = fig.canvas.get_width_height()
-    buf = np.fromstring(fig.canvas.tostring_rgb(), dtype=np.uint8, sep="")
+    buf = np.asarray(fig.canvas.buffer_rgba())[:, :, :3].copy()
     buf = buf.reshape(fig.canvas.get_width_height()[::-1] + (3,))
     return buf
 
