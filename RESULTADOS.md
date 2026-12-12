@@ -2,8 +2,8 @@
 
 | Versão | O que é | Situação | Decisão |
 |---|---|---|---|
-| V1 | Demo dos autores + comparação I3D × MediaPipe × mãos em Libras | Em andamento | — |
-| V2 | Pós-processamento de Rastgoo et al. (2024) (código em reproducao-comum) | Em andamento | — |
+| V1 | Demo dos autores + comparação I3D × MediaPipe × mãos em Libras | Em andamento (demo concluída) | — |
+| V2 | Pós-processamento de Rastgoo et al. (2024) (código em reproducao-comum) | Em andamento (parte sintética concluída) | — |
 
 ## V1 — andamento
 
@@ -24,3 +24,11 @@
 - Amostra de Libras (V-LIBRASIL fora do ar em 12/12; alternativa: MINDS-Libras).
 - Extrair as três representações, comparar num sinalizante não visto.
 - Histograma de confiança do I3D em Libras (para o limiar do artigo 5).
+
+## V2 — andamento
+
+### Parte sintética (concluída em 12/12/2026)
+- Código: reproducao-comum, commit aaba595 (reproducao_comum/pos_processamento/rastgoo.py; reimplementação a partir da Seção 3.3 do artigo, sem código dos autores).
+- Ambiente: micromamba `comum` (Python 3.11.18, NumPy 2.4.6, pytest 9.2); 12 testes passando.
+- DECISÕES PRÓPRIAS: (1) além da sequência de rótulos do artigo, a função devolve início e fim de cada sinal em quadros (janela ancorada no quadro central); (2) classificador simulado no teste: logit proporcional à fração de quadros de cada classe na janela + ruído gaussiano.
+- Protocolo: 100 sequências de 20 sinais concatenados (45 a 80 quadros cada), 100 classes, janela 50, passo 1, sementes fixas; ruído 0 a 1,0 × limiar
