@@ -42,13 +42,23 @@
 - Detecção em 1080p: mãos em 59% (esq.) e 65% (dir.) dos quadros. Nos 34,6% sem mão, as mãos estão abaixadas e fora da imagem (início e fim do vídeo), conferido nas imagens. O MediaPipe tem taxas parecidas (54% e 58%).
 - Decisão: extrair o MINDS com `--pessoa mediapipe`. O braço (c) passa a depender do MediaPipe (braço b) para o retângulo da pessoa.
 
+### Parte 4: I3D, braço (a), e extração do sinalizador 1 do MINDS (13/12/2026)
+- Código: `reproducao-comum/reproducao_comum/extracao/i3d_bsldict.py` (commit 7a192ec). Modelo `i3d_mlp.pth.tar` dos autores (I3D treinado no BSL-1K + MLP do BSLDict). Pré-processamento da demo (`demo/utils.py`): 25 qps, 256×256 com recorte central de 224×224, cores −0,5, janelas de 16 quadros com passo 1. Saídas por janela: `embds_i3d` (1024, a feature do braço a), `embds_mlp` (256), confiança máxima do softmax (1064 classes do BSL-1K) e centro da janela em quadro do vídeo original.
+- DECISÃO PRÓPRIA: reamostragem para 25 qps na memória (quadro original mais próximo de cada instante k/25 s), sem regravar o vídeo; a demo regrava o próprio arquivo com o ffmpeg.
+- DECISÃO PRÓPRIA: recorte quadrado da pessoa (mesmo retângulo do MediaPipe do braço c) antes de redimensionar; a demo redimensiona o quadro inteiro, o que achataria o vídeo 1920×1080 em 1,78× na horizontal.
+- Tempo: 2,8 ms por janela (1 GPU) e ~0,4 s de leitura por vídeo.
+- Sinalizador 1 (100 vídeos, 13.781 quadros), extração em lote. MediaPipe: corpo 100%, mão esquerda 12,3%, mão direita 52,3%. HaMeR: 0 quadros com valores inválidos, 0 inconsistências entre "sem mão" e feature zerada, sem mão em 42,0% dos quadros, esquerda 12,9%, direita 57,9%. Os dois detectores concordam: a maioria dos 20 sinais usa só a mão dominante, e a outra fica em repouso fora da imagem.
+- HaMeR: aviso de divisão por zero em `hamer/datasets/utils.py:25` (retângulo de mão com largura 0). A função calcula a largura a partir da altura; nenhum quadro saiu com valor inválido.
+- Anotação para o artigo 5 (Momeni et al., 2022): confiança máxima do I3D em 9.853 janelas: mediana 0,044, p90 0,36, máxima 0,92; 4,3% das janelas ≥ 0,5 e 0,22% ≥ 0,8 (`reproducao-comum/resultados/etapa2_v1/Sinalizador01_i3d_confianca.png`). As predições do I3D treinado em BSL não servem como pseudo-rótulos em Libras; os limiares de 0,5 e 0,8 terão de ser calibrados num modelo treinado em Libras (Fase B).
+- Arquivos: features em `~/dados/minds/features/{mediapipe,hamer,i3d}/Sinalizador01` (fora do git). Resumos em `reproducao-comum/resultados/etapa2_v1/`: `minds_hamer_Sinalizador01.csv`, `minds_i3d_Sinalizador01.csv`, `Sinalizador01_resumo.json` e o histograma.
+
 ### Falta
 - Medir o tempo do HaMeR por quadro e decidir o braço (c) (feito em 13/12; ver "Parte 3" acima).
 - Medir de novo o tempo do HaMeR num vídeo 1080p do MINDS antes da extração completa. (feito em 13/12; ver "Parte 3" acima)
 - Instalar e testar o MediaPipe (feito em 12/12; ver "Parte 2" acima).
 - Amostra de Libras (V-LIBRASIL fora do ar em 12/12; alternativa: MINDS-Libras). Sinalizador 1 do MINDS-Libras baixado e conferido (md5) em 13/12. Extraído com bsdtar em modo fluxo, porque o índice do zip (criado no macOS) está corrompido.
-- Extrair as três representações, comparar num sinalizante não visto.
-- Histograma de confiança do I3D em Libras (para o limiar do artigo 5).
+- Extrair as três representações, comparar num sinalizante não visto. (sinalizador 1 extraído em 13/12; ver "Parte 4" acima)
+- Histograma de confiança do I3D em Libras (para o limiar do artigo 5). (feito em 13/12; ver "Parte 4" acima)
 
 ## V2 — andamento
 
