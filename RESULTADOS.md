@@ -2,7 +2,7 @@
 
 | Versão | O que é | Situação | Decisão |
 |---|---|---|---|
-| V1 | Demo dos autores + comparação I3D × MediaPipe × mãos em Libras | Em andamento (demo e MediaPipe concluídos) | — |
+| V1 | Demo dos autores + comparação I3D × MediaPipe × mãos em Libras | Concluída em 13/12/2026 | MediaPipe + HaMeR é a melhor representação (LR 0,973); I3D levar para poucos exemplos; MediaPipe adaptar (complemento); HaMeR levar |
 | V2 | Pós-processamento de Rastgoo et al. (2024) (código em reproducao-comum) | Em andamento (parte sintética concluída) | — |
 
 ## V1 — andamento
@@ -52,6 +52,66 @@
 - Anotação para o artigo 5 (Momeni et al., 2022): confiança máxima do I3D em 9.853 janelas: mediana 0,044, p90 0,36, máxima 0,92; 4,3% das janelas ≥ 0,5 e 0,22% ≥ 0,8 (`reproducao-comum/resultados/etapa2_v1/Sinalizador01_i3d_confianca.png`). As predições do I3D treinado em BSL não servem como pseudo-rótulos em Libras; os limiares de 0,5 e 0,8 terão de ser calibrados num modelo treinado em Libras (Fase B).
 - Arquivos: features em `~/dados/minds/features/{mediapipe,hamer,i3d}/Sinalizador01` (fora do git). Resumos em `reproducao-comum/resultados/etapa2_v1/`: `minds_hamer_Sinalizador01.csv`, `minds_i3d_Sinalizador01.csv`, `Sinalizador01_resumo.json` e o histograma.
 
+### Parte 5: extração completa do MINDS-Libras (concluída em 13/12/2026)
+- Sinalizadores 02 a 12 baixados do Zenodo (registro 2667329), md5 conferido, extraídos em modo fluxo; cada zip apagado depois da conferência. Total: 1158 vídeos (S03: 85, S04: 95, S07: 103, S09: 75, demais: 100). O S07 tem 3 repetições a mais (09Barulho-6 e -7, 14Filho-6).
+- Script `reproducao-comum/scripts/etapa2_v1_extrair_minds.sh` (commit 76c440d): MediaPipe em 8 processos (9 min), HaMeR em 2 GPUs (13 a 21 min por sinalizador), I3D em 1 GPU (~1,5 min por sinalizador). Das 13h43 às 15h23.
+- Integridade: 1158 vídeos nos três braços; HaMeR com 0 quadros não finitos e 0 inconsistências; pose detectada em 100% dos quadros de todos os sinalizadores.
+- Confiança do I3D por sinalizador: mediana de 0,022 a 0,056; janelas ≥ 0,5 entre 0,9% e 4,3%. Confirma a anotação da Parte 4 para o artigo 5.
+- Achado: o enquadramento muda entre sinalizadores e separa três grupos (comparação quadro a quadro HaMeR × MediaPipe):
+  - Grupo i (03, 11, 12 e, em parte, 04): mãos em repouso dentro do quadro; os dois detectores as veem em ~100% dos 5 primeiros quadros e concordam (detecções só do HaMeR: 3% a 10%; 30% no S04).
+  - Grupo ii (06, 07, 08, 10): mãos cortadas pela borda de baixo; 41% a 68% das detecções do HaMeR não têm mão do MediaPipe, com o punho a 96%–97% da altura e confiança do ViTPose de 0,56 a 0,67 (0,83 a 0,92 quando os dois concordam).
+  - Grupo iii (01, 02, 05, 09): repouso fora do quadro; nenhum detector vê mão no repouso.
+
+### Parte 6: comparação A, agregação no tempo (concluída em 13/12/2026)
+- Código: `reproducao_comum/comparacao/representacoes.py` e `scripts/etapa2_v1_comparacao_A.py` (commits 745708b e 3d30ea4).
+- Protocolo: 12 rodadas, cada uma com um sinalizador de teste não visto (como o SENT-TEST de Momeni et al. 2022 e a análise por sinalizador de Bull et al. 2021). Cada vídeo vira um vetor de média e desvio no tempo. (i) Regressão logística com padronização; C em {0,01; 0,1; 1; 10} por validação GroupKFold(4) nos sinalizadores de treino. (ii) Poucos exemplos: 1 e 5 vídeos por sinal, 10 sorteios, centróide por classe e cosseno. Métrica: acerto balanceado (top-1) e top-5. Comparação: Wilcoxon pareado nas 12 rodadas, com correção de Holm por método.
+- Resultado (média ± desvio nas 12 rodadas):
+
+| Braço | LR | top-5 | 1 exemplo | 5 exemplos |
+|---|---|---|---|---|
+| (a) I3D | 0,854 ± 0,068 | 0,995 | 0,510 | 0,727 |
+| (b) MediaPipe | 0,777 ± 0,127 | 0,985 | 0,253 | 0,352 |
+| (c) HaMeR | 0,930 ± 0,051 | 0,993 | 0,373 | 0,562 |
+| MediaPipe + HaMeR | 0,973 ± 0,035 | 0,999 | 0,401 | 0,624 |
+
+- Wilcoxon: com correção de Holm, todas as diferenças são significativas a 5%, exceto HaMeR × MediaPipe + HaMeR com 1 exemplo (p = 0,11; 8 rodadas a 4). Menor p possível com 12 rodadas: 0,00049.
+- Sem as 3 repetições extras do S07: diferenças de no máximo 0,004 e mesma ordem dos braços (`comparacao_A_sem_extras`).
+- Leitura: com treino completo, HaMeR é o melhor braço sozinho e a soma com o MediaPipe é a melhor; com poucos exemplos, o I3D é o melhor. Interpretação plausível, ainda não testada: o HaMeR codifica configuração e orientação da mão, mas não a locação; o MediaPipe traz locação e movimento em relação ao corpo.
+
+### Parte 7: comparação B, LSTM de Rastgoo et al. 2024 (concluída em 13/12/2026)
+- Código: `reproducao_comum/comparacao/temporal.py`, `lstm.py` e `scripts/etapa2_v1_comparacao_B.py`. Classificador do artigo (Seções 3.3 e 4.2, Tabela 2): LSTM many-to-one, FC e softmax; 50 quadros por vídeo; Adam, taxa 0,005 dividida por 10 a cada 10 épocas, lote 50, weight decay 1e-4, até 200 épocas com parada antecipada. Mesmo protocolo de 12 rodadas; validação no sinalizador seguinte (circular); 3 sementes por rodada.
+- Versão fiel ao artigo: I3D 0,621 ± 0,123; MediaPipe 0,535 ± 0,101; HaMeR 0,682 ± 0,131; MediaPipe + HaMeR 0,712 ± 0,088 (melhor época média de 12 a 20).
+- Diagnóstico pelo histórico dos 144 treinos: no I3D e no MediaPipe a perda de treino chega perto de zero (mediana da mínima 0,026 e 0,089) e a validação para: faltam dados (~50 vídeos por sinal, contra 100 no artigo). No HaMeR e no MediaPipe + HaMeR a perda para em 0,30 a 0,36 quando a taxa chega a 0,00005 (época ~21), com a validação ainda subindo: o cronograma da taxa trava o aprendizado.
+- Variante passo 50 (a taxa cai a cada 50 épocas; o resto igual): I3D 0,632 ± 0,122; MediaPipe 0,569 ± 0,080; HaMeR 0,793 ± 0,126; MediaPipe + HaMeR 0,831 ± 0,090. Os braços com mão sobem 11 a 12 pontos, os outros quase não mudam, como previsto pelo diagnóstico.
+- Leitura: mesma ordem dos braços da Parte A, mas a LSTM treinada do zero fica abaixo da regressão logística com ~50 vídeos por sinal.
+
+### Parte 8: sensibilidade ao enquadramento, HaMeR confirmado pelo MediaPipe (concluída em 13/12/2026)
+- Motivo: na Parte B passo 50, o HaMeR dos sinalizadores do grupo ii ficou abaixo do dos outros (0,746 contra 0,816; na Parte A, 0,918 contra 0,936). Regra fixada antes de ver os números: rodar a variante se o padrão se repetisse na Parte B.
+- Variante (`--hamer-confirmado`, commit 218011d): a mão do HaMeR só vale se o MediaPipe também a detecta no quadro; a feature é remontada pela regra dos autores com as mãos que sobram.
+- Resultado: LR HaMeR 0,916 ± 0,087 e MediaPipe + HaMeR 0,955 ± 0,047; 5 exemplos 0,589 e 0,647; Parte B passo 50 HaMeR 0,770 ± 0,176 e MediaPipe + HaMeR 0,857 ± 0,091.
+- Por sinalizador (confirmado menos original), a variante ajuda o grupo ii em todas as 6 comparações (+0,012 a +0,118 na média; S10 de +0,14 a +0,21), ajuda levemente o grupo iii e piora o grupo i (S04 −0,34, S12 −0,24, S03 −0,21, S11 −0,15 nos piores casos).
+- Leitura: o fator de fundo são os quadros de repouso, não só as mãos da borda. A variante corrige o grupo ii e tira do treino o repouso que se parecia com o do grupo i.
+
+### Decisão da V1 (check-in 2, parte da V1)
+- (a) I3D: levar. Não é o melhor classificador com treino completo, mas é o melhor com 1 e 5 exemplos por sinal, que é o cenário da supervisão fraca.
+- (b) MediaPipe: adaptar. É o mais fraco e o mais instável entre sinalizadores sozinho, mas somado ao HaMeR dá o melhor resultado; entra como complemento (locação e movimento).
+- (c) HaMeR: levar, com a regra dos autores (Low et al. 2025). A variante confirmada fica como análise de sensibilidade, porque não melhora de forma uniforme.
+- Para a V2: classificador da Parte 7 com passo 50 e regra dos autores, configuração principal MediaPipe + HaMeR. A escolha foi fixada pelo critério da reprodução fiel, e não pelo maior número no teste (a variante confirmada deu 0,857).
+- O efeito do repouso e do enquadramento motiva tratar a pausa (categoria do CCD-TAAL) na segmentação da Etapa 3, em vez de uma regra de corte nesta etapa.
+- DECISÕES PRÓPRIAS desta versão:
+  1. Caixa da pessoa pelos pontos do MediaPipe, no lugar do ViTDet dos autores (Parte 3).
+  2. Conferência do HaMeR em porcentagem da diagonal da mão (Parte 3).
+  3. Braço (c) só com HaMeR, sem os ângulos 3D (Parte 3).
+  4. I3D: reamostragem para 25 qps na memória e recorte quadrado da pessoa (Parte 4).
+  5. MediaPipe: pixels, origem no ponto médio dos ombros e escala pela distância entre eles (Ranum et al. 2026 também normalizam pela distância entre ombros).
+  6. Agregação da Parte A: média e desvio no tempo; HaMeR só nos quadros com mão; fração de quadros com cada mão.
+  7. Parte A: busca de C por GroupKFold(4), poucos exemplos por centróide e cosseno, Wilcoxon com correção de Holm.
+  8. Parte B: 50 índices uniformes por vídeo; I3D por quadro pela janela de centro mais próximo; LSTM de 1 camada com 128 unidades, dropout 0,2, recorte do gradiente 1,0, paciência 15, validação no sinalizador seguinte, 3 sementes.
+  9. Parte B: variante passo 50, justificada pelo diagnóstico das curvas de treino.
+  10. Manter as 3 repetições extras do S07 (verificado sem elas).
+  11. Variante HaMeR confirmado como sensibilidade, não como padrão.
+- Arquivos: `reproducao-comum/resultados/etapa2_v1/` (pastas `comparacao_A`, `comparacao_A_sem_extras`, `comparacao_A_confirmado`, `comparacao_B`, `comparacao_B_passo50`, `comparacao_B_passo50_confirmado`). Modelos da Parte B em `~/dados/minds/modelos/` (fora do git).
+
 ### Falta
 - Medir o tempo do HaMeR por quadro e decidir o braço (c) (feito em 13/12; ver "Parte 3" acima).
 - Medir de novo o tempo do HaMeR num vídeo 1080p do MINDS antes da extração completa. (feito em 13/12; ver "Parte 3" acima)
@@ -59,6 +119,7 @@
 - Amostra de Libras (V-LIBRASIL fora do ar em 12/12; alternativa: MINDS-Libras). Sinalizador 1 do MINDS-Libras baixado e conferido (md5) em 13/12. Extraído com bsdtar em modo fluxo, porque o índice do zip (criado no macOS) está corrompido.
 - Extrair as três representações, comparar num sinalizante não visto. (sinalizador 1 extraído em 13/12; ver "Parte 4" acima)
 - Histograma de confiança do I3D em Libras (para o limiar do artigo 5). (feito em 13/12; ver "Parte 4" acima)
+- V1 concluída em 13/12/2026: extração completa e comparação dos três braços (ver Partes 5 a 8 e "Decisão da V1").
 
 ## V2 — andamento
 
