@@ -24,7 +24,7 @@
 - Modelo: holistic_landmarker.task (13 MB, float16, Hugging Face litert-community), em ~/dados/modelos.
 - Diferença em relação a Moryossef et al. 2023: MediaPipe 1.4.0 não tem mais o Holistic legado; usado o HolisticLandmarker (Tasks). Mesmos 75 pontos (33 corpo + 21 + 21 mãos); face fora por padrão.
 - Teste no vídeo da demo (BSL, 174 quadros, 256x256, 25 qps): 12,6 ms/quadro na CPU (79,6 qps, 3,2x o tempo real); corpo 100%, mão esq. 100%, mão dir. 96% dos quadros.
-- Pendente: o log avisa "NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI". O vídeo de teste é quadrado; conferir as coordenadas em vídeo retangular (Libras) desenhando os pontos antes de extrair o corpus.
+- Pendente: o log avisa "NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI". O vídeo de teste é quadrado; conferir as coordenadas em vídeo retangular (Libras) desenhando os pontos antes de extrair o corpus. Resolvido em 13/12: no vídeo 1080p do MINDS, os pontos das mãos do MediaPipe caem sobre as mãos (ver "Parte 3").
 
 
 ### Parte 3: features de mão do HaMeR, braço (c) (pré-teste concluído em 13/12/2026)
@@ -36,12 +36,17 @@
 - Detecção: as duas mãos em 100% dos quadros.
 - Verificação (DECISÃO PRÓPRIA): distância entre os 21 pontos da mão do HaMeR, projetados na imagem, e os de referência. HaMeR × ViTPose: mediana 3,4 px (6,9% da diagonal da mão), p90 5,1 px (11,1%). HaMeR × MediaPipe (referência independente): mediana 2,3 px (4,7%), p90 3,8 px (8,5%). Conferência visual em `input_hamer_q0138.jpg`: pontos das três fontes sobre as mãos.
 - Decisão do pré-teste: braço (c) = HaMeR (viável). Ressalva: medir de novo em vídeo 1080p (MINDS), porque o código dos autores borra a imagem inteira para cada mão.
+- Teste em 1080p (MINDS-Libras, `01AcontecerSinalizador01-1.mp4`, 104 quadros de 1920×1080, 13/12/2026). Com a pessoa = quadro inteiro, os pontos do ViTPose ficam quantizados numa grade de ~30 px (o ViTPose reduz a pessoa a 256×192): HaMeR × ViTPose, mediana 19,4% da diagonal; HaMeR × MediaPipe, mediana 5,8%, p90 45,9%.
+- DECISÃO PRÓPRIA (opção `--pessoa mediapipe`, commit ce7e9f3): retângulo fixo da pessoa por vídeo = união dos pontos do corpo do MediaPipe com visibilidade ≥ 0,5 no vídeo todo, com margens de 10% nos lados, 25% em cima e 5% embaixo. Substitui o detector de pessoa ViTDet do script dos autores. No mesmo vídeo: HaMeR × ViTPose, mediana 7,0% (p90 19,9%); HaMeR × MediaPipe, mediana 4,8% (p90 13,5%), no nível do vídeo da demo.
+- Tempo em 1080p: ViTPose 33,3 + HaMeR 35,1 = 68,4 ms/quadro. MINDS completo (~165 mil quadros) ≈ 3 h em 1 GPU.
+- Detecção em 1080p: mãos em 59% (esq.) e 65% (dir.) dos quadros. Nos 34,6% sem mão, as mãos estão abaixadas e fora da imagem (início e fim do vídeo), conferido nas imagens. O MediaPipe tem taxas parecidas (54% e 58%).
+- Decisão: extrair o MINDS com `--pessoa mediapipe`. O braço (c) passa a depender do MediaPipe (braço b) para o retângulo da pessoa.
 
 ### Falta
 - Medir o tempo do HaMeR por quadro e decidir o braço (c) (feito em 13/12; ver "Parte 3" acima).
-- Medir de novo o tempo do HaMeR num vídeo 1080p do MINDS antes da extração completa.
+- Medir de novo o tempo do HaMeR num vídeo 1080p do MINDS antes da extração completa. (feito em 13/12; ver "Parte 3" acima)
 - Instalar e testar o MediaPipe (feito em 12/12; ver "Parte 2" acima).
-- Amostra de Libras (V-LIBRASIL fora do ar em 12/12; alternativa: MINDS-Libras).
+- Amostra de Libras (V-LIBRASIL fora do ar em 12/12; alternativa: MINDS-Libras). Sinalizador 1 do MINDS-Libras baixado e conferido (md5) em 13/12. Extraído com bsdtar em modo fluxo, porque o índice do zip (criado no macOS) está corrompido.
 - Extrair as três representações, comparar num sinalizante não visto.
 - Histograma de confiança do I3D em Libras (para o limiar do artigo 5).
 
