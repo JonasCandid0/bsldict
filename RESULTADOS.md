@@ -27,8 +27,19 @@
 - Pendente: o log avisa "NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI". O vídeo de teste é quadrado; conferir as coordenadas em vídeo retangular (Libras) desenhando os pontos antes de extrair o corpus.
 
 
+### Parte 3: features de mão do HaMeR, braço (c) (pré-teste concluído em 13/12/2026)
+- Método: script de extração dos autores de Low et al. (2025), `data_prep/Extract_HaMeR_Single.py` (repositório Hands-On), reproduzido em `reproducao-comum` (commit c2eddea, `reproducao_comum/extracao/hamer_lowetal.py`). O ViTPose+ Huge acha as mãos (mais de 3 pontos com confiança > 0,5); recorte ampliado 2,0x; o HaMeR devolve a pose (2×15×3×3) e a orientação global (2×3×3): 288 features por quadro. Uma mão só: duplicada; nenhuma: zeros.
+- Fora da Base de Conhecimento: Low et al. (2025) e HaMeR (Pavlakos et al., 2024).
+- DECISÃO PRÓPRIA: pessoa = quadro inteiro (opção `--bbox False` do script dos autores), sem o detector de pessoa ViTDet (detectron2).
+- Ambiente `hamer`: Python 3.10, PyTorch 2.11.0+cu128, numpy 1.23.5, mmcv 1.3.9. Receita e ajustes em `reproducao-comum/ambientes/hamer_LEIAME.md`. Uma linha do ViTPose foi corrigida (forçava OSMesa). Modelo carregado com `init_renderer=False` (o driver do servidor não tem EGL).
+- Tempo (vídeo da demo, 174 quadros de 256×256, 1 GPU RTX PRO 6000, mediana sem os 5 primeiros quadros): ViTPose 32,6 + HaMeR 27,0 = 59,6 ms/quadro (16,8 quadros/s). Carga dos modelos: 8,9 s.
+- Detecção: as duas mãos em 100% dos quadros.
+- Verificação (DECISÃO PRÓPRIA): distância entre os 21 pontos da mão do HaMeR, projetados na imagem, e os de referência. HaMeR × ViTPose: mediana 3,4 px (6,9% da diagonal da mão), p90 5,1 px (11,1%). HaMeR × MediaPipe (referência independente): mediana 2,3 px (4,7%), p90 3,8 px (8,5%). Conferência visual em `input_hamer_q0138.jpg`: pontos das três fontes sobre as mãos.
+- Decisão do pré-teste: braço (c) = HaMeR (viável). Ressalva: medir de novo em vídeo 1080p (MINDS), porque o código dos autores borra a imagem inteira para cada mão.
+
 ### Falta
-- Medir o tempo do HaMeR por quadro e decidir o braço (c).
+- Medir o tempo do HaMeR por quadro e decidir o braço (c) (feito em 13/12; ver "Parte 3" acima).
+- Medir de novo o tempo do HaMeR num vídeo 1080p do MINDS antes da extração completa.
 - Instalar e testar o MediaPipe (feito em 12/12; ver "Parte 2" acima).
 - Amostra de Libras (V-LIBRASIL fora do ar em 12/12; alternativa: MINDS-Libras).
 - Extrair as três representações, comparar num sinalizante não visto.
