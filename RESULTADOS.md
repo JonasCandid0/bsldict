@@ -4,6 +4,7 @@
 |---|---|---|---|
 | V1 | Demo dos autores + comparação I3D × MediaPipe × mãos em Libras | Concluída em 13/12/2026 | MediaPipe + HaMeR é a melhor representação (LR 0,973); I3D levar para poucos exemplos; MediaPipe adaptar (complemento); HaMeR levar |
 | V2 | Pós-processamento de Rastgoo et al. (2024) (código em reproducao-comum) | Concluída em 13/12/2026 | Adaptar: com o limiar 0,51 os sinais não saem separados no MINDS (WER 96%, mF1S 32 contra 71 da divisão uniforme); a função segue como decodificador sobre um modelo de fronteiras (Etapa 3 V2) e com limiar ajustado na validação (Etapa 4) |
+| V3 | I3D × MediaPipe × HaMeR repetida no V-LIBRASIL (1.364 sinais, intérprete não visto; código em reproducao-comum) | Concluída em 17/12/2026 | I3D sai da entrada e o fine-tuning do I3D é descartado: MediaPipe + HaMeR vence em 9 de 9 comparações (RL 0,117 contra 0,061; McNemar p = 4,3e-23); levar MediaPipe + HaMeR para a Fase B |
 
 ## V1 — andamento
 
@@ -188,3 +189,64 @@ A avaliação foi feita com um sinalizador de teste não visto em cada uma de 12
 Em seguida, o pós-processamento de Rastgoo et al. (2024) foi aplicado sobre os sinais do MINDS concatenados (60 sequências de até 20 sinais), com o classificador de cada rodada, e avaliado pelas métricas do artigo (WER) e pelas de Renz et al. (2021) (mF1S), no protocolo sem corte das pontas de Zhang e Stefanov (2026). Com o limiar do artigo (0,51), o método inseriu de 1,3 a 2,2 segmentos por sinal (WER de 69% a 149%) e obteve mF1S de até 32, contra 71 da divisão uniforme com o número verdadeiro de sinais. Os segmentos errados concentraram-se nas transições e no repouso entre sinais, trechos que o classificador de sinais isolados nunca viu como "não sinal". Elevar o limiar reduziu as inserções (WER de 27% com 0,8), sem recuperar a localização temporal. Concluiu-se que a janela deslizante sobre um classificador de sinais isolados não basta para segmentar, que repouso e pausa precisam ser modelados explicitamente, e que o pós-processamento de Rastgoo et al. (2024) será reaproveitado como decodificador de rótulos sobre um modelo de fronteiras, com o limiar escolhido em validação.
 
 Decisões próprias desta etapa (detalhadas nas partes acima): caixa da pessoa pelo MediaPipe; conferência do HaMeR em porcentagem da diagonal da mão; braço (c) sem os ângulos 3D; reamostragem do I3D na memória e recorte quadrado da pessoa; normalização do MediaPipe pelos ombros; regras de agregação no tempo; protocolo de validação e de poucos exemplos; hiperparâmetros do LSTM não informados no artigo e alongamento do cronograma da taxa; manutenção das repetições extras do S07; variante do HaMeR confirmado pelo MediaPipe tratada como sensibilidade; escala de tempo, fronteira verdadeira e protocolo de métricas da V2. Limitações: MINDS com 20 sinais isolados e 12 sinalizadores; fronteiras da V2 definidas pelos cortes entre vídeos, não por anotação linguística; I3D treinado em BSL; rosto e olhar ainda não avaliados.
+
+## V3 — I3D na entrada, repetida no V-LIBRASIL (17/12/2026)
+
+**Pergunta.** A vantagem de MediaPipe+HaMeR sobre o I3D vista na V1 (MINDS, 20 sinais) se mantém com vocabulário amplo e intérprete não visto?
+**Critério (definido antes de rodar).** Se MediaPipe+HaMeR ganhar de novo, o I3D sai da entrada e o fine-tuning do I3D é descartado.
+Código no repositório `reproducao-comum`: `scripts/etapa2_v3_*`; resultados em `reproducao-comum/resultados/etapa2_v3/`.
+
+### Dados
+- V-LIBRASIL (Rodrigues, 2021, dissertação de mestrado, UFPE). Cópia do Kaggle `davimedio01/v-librasil` (envio de terceiros, não da UFPE), licença CC BY-NC-ND 4.0. Só pesquisa, sem redistribuição: vídeos e features ficam em `~/dados/vlibrasil` e nunca vão para o GitHub. **FORA DA BASE, DECISÃO PRÓPRIA.**
+- 4.089 vídeos anunciados; 3 listados em `error.csv` (Congelar_A3, Criança_A3, Poesia_A2; resolução 0×0) → **4.086 vídeos, 1.364 sinais, 3 intérpretes** (1.364 / 1.360 / 1.362 vídeos); 1.358 sinais com 3 intérpretes, 6 com 2.
+- Resoluções: 1920×1080 (3.900), 1280×720 (175), 640×352 (11). Taxa 60000/1001 qps (ffprobe). Total 883.417 quadros (~4,1 h).
+- A coluna `fps` do `annotations.csv` é, na verdade, o número de quadros (conferido com ffprobe: 389 = 389 quadros).
+- Nomes com caracteres proibidos no Windows (`" \ ?` etc.) vieram no zip como U+F000 + código (convenção SMB/CIFS); o organizador trata isso. Vídeos acessados por link simbólico `SinalizadorNN/cCCCC_AN.mp4`; `indice.csv` guarda o nome original.
+
+### Extração
+- Mesmos extratores e opções da V1 (`scripts/etapa2_v3_extrair_vlibrasil.sh`), na taxa nativa. DECISÃO PRÓPRIA: a agregação média/desvio é quase invariante à taxa.
+- ~9,5 h no total em 3 GPUs (17/12, 04:36–14:10).
+- 1 falha do HaMeR, determinística: `c1111_A3` ("Rir (gargalhar)", intérprete 3), `ZeroDivisionError`. Causa: caixa da mão com largura nula em alguns quadros. **Correção** em `hamer_lowetal.selecionar_maos`: caixa com largura ou altura < 1 px → mão ausente naquele quadro (NaN). DECISÃO PRÓPRIA. Não altera nenhuma feature extraída antes (esse caso derrubava o vídeo inteiro). Re-extraído: 418 quadros, mão esquerda 99,5%, direita 100%.
+- Resultado: 4.086 vídeos × {MediaPipe, HaMeR, I3D}, sem faltas.
+
+### Protocolo
+`scripts/etapa2_v3_comparacao_vlibrasil.py`. Três rodadas deixando um intérprete de fora (treino nos outros dois → no máximo 2 exemplos por sinal). Vetor por vídeo = média e desvio temporais (como na V1).
+- Regressão logística: StandardScaler + LogisticRegression, C ∈ {0,01; 0,1; 1; 10} escolhido por GroupKFold(2) sobre os intérpretes de treino (validação), com acerto balanceado. Valores de validação não foram salvos (servem só para escolher C).
+- Centroide + cosseno com 1 exemplo (10 sorteios) e com 2 exemplos (sem ajuste).
+- McNemar exato sobre os acertos por vídeo, 3 rodadas juntas, MediaPipe+HaMeR × I3D.
+- Todos os números abaixo são de **teste** (intérprete nunca visto). Acaso ≈ 1/1.364 ≈ 0,0007. Tempo: 216 s.
+
+### Resultados (acerto balanceado; média ± desvio [mín–máx] das 3 rodadas)
+
+| Representação | Dim. | Regr. logística | top-5 (RL) | 2 exemplos | 1 exemplo |
+|---|---|---|---|---|---|
+| I3D | 2048 | 0,061 ± 0,032 [0,037–0,098] | 0,151 | 0,046 | 0,029 |
+| MediaPipe | 302 | 0,033 ± 0,008 [0,026–0,042] | 0,092 | 0,028 | 0,020 |
+| HaMeR | 578 | 0,084 ± 0,024 [0,057–0,105] | 0,208 | 0,071 | 0,050 |
+| **MediaPipe+HaMeR** | 880 | **0,117 ± 0,020 [0,096–0,134]** | **0,251** | **0,102** | **0,065** |
+
+Regressão logística por intérprete de teste:
+
+| Intérprete de teste | I3D | MediaPipe | HaMeR | MP+HaMeR | top-5 MP+HaMeR | C (MP+HaMeR) |
+|---|---|---|---|---|---|---|
+| 1 | 0,098 | 0,042 | 0,105 | **0,134** | 0,286 | 0,1 |
+| 2 | 0,037 | 0,032 | 0,057 | **0,096** | 0,226 | 0,01 |
+| 3 | 0,050 | 0,026 | 0,090 | **0,123** | 0,240 | 0,1 |
+
+McNemar exato (MP+HaMeR × I3D, 4.086 vídeos):
+
+| Classificador | MP+HaMeR | I3D | só MP+HaMeR acerta | só I3D acerta | p |
+|---|---|---|---|---|---|
+| Regressão logística | 0,117 | 0,061 | 388 | 159 | 4,3e-23 |
+| 2 exemplos | 0,102 | 0,046 | 356 | 124 | 5,1e-27 |
+
+### Decisão da V3
+- **LEVAR:** MediaPipe+HaMeR (880 dim.) como entrada do modelo da Fase B.
+- **DESCARTAR:** I3D na entrada e fine-tuning do I3D. Critério atingido: MP+HaMeR > I3D em **9 de 9** comparações (3 intérpretes × 3 classificadores), p ≤ 4,3e-23. O HaMeR sozinho também supera o I3D em 9 de 9.
+- Observação: o I3D é instável entre intérpretes (0,037–0,098); hipótese não testada: sensibilidade à aparência/gravação de cada pessoa.
+- Valores absolutos não comparáveis com a V1 (20 sinais no MINDS, 0,973); o que se compara é a ordem entre as representações, que se manteve.
+- Por que o V-LIBRASIL só na Etapa 2: é o único passo cuja conclusão depende do vocabulário (qual representação distingue sinais). As Etapas 3–5 tratam de protocolo de segmentação, pós-processamento e filtragem, que não dependem do conjunto; e o V-LIBRASIL tem só sinais isolados, sem fronteiras contínuas para avaliar segmentação.
+- Lembrete para a Fase B: a proteção contra caixa degenerada já está no extrator; vídeos contínuos longos não caem mais por causa de um quadro.
+
+### PARA A METODOLOGIA (Etapa 2, V3)
+Para verificar se a superioridade da representação baseada em pose sobre a representação RGB (I3D), observada no MINDS-Libras, se mantinha em condições mais próximas do uso pretendido, a comparação foi repetida no V-LIBRASIL (Rodrigues, 2021; licença CC BY-NC-ND 4.0, uso restrito à pesquisa e sem redistribuição). Foram usados 4.086 vídeos de 1.364 sinais isolados produzidos por 3 intérpretes, após a exclusão de 3 vídeos marcados como corrompidos pelo próprio conjunto. As features foram extraídas na taxa nativa (≈59,94 qps) com os mesmos extratores e parâmetros da comparação anterior; quadros em que o retângulo da mão, derivado dos pontos do ViTPose, tinha área nula foram tratados como mão ausente. O protocolo deixou um intérprete de fora: cada intérprete foi usado como teste com treino nos outros dois (no máximo 2 exemplos por sinal). Sobre o vetor agregado (média e desvio-padrão temporais) foram aplicados regressão logística, com regularização escolhida por validação agrupada por intérprete, e classificação por centroide com similaridade de cosseno usando 1 e 2 exemplos; a métrica foi o acerto balanceado. MediaPipe+HaMeR obteve o maior acerto nos três classificadores e nos três intérpretes de teste (regressão logística: 0,117 ± 0,020 contra 0,061 ± 0,032 do I3D; teste exato de McNemar, p = 4,3 × 10⁻²³), e o HaMeR isolado também superou o I3D em todos os casos. Com base nisso, o I3D foi retirado da entrada do modelo e seu ajuste fino foi descartado. Os valores absolutos não são comparáveis aos obtidos no MINDS-Libras (20 classes); o que se avalia é a ordem entre as representações, que se manteve.
