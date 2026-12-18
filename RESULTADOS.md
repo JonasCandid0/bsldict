@@ -5,6 +5,7 @@
 | V1 | Demo dos autores + comparação I3D × MediaPipe × mãos em Libras | Concluída em 13/12/2026 | MediaPipe + HaMeR é a melhor representação (LR 0,973); I3D levar para poucos exemplos; MediaPipe adaptar (complemento); HaMeR levar |
 | V2 | Pós-processamento de Rastgoo et al. (2024) (código em reproducao-comum) | Concluída em 13/12/2026 | Adaptar: com o limiar 0,51 os sinais não saem separados no MINDS (WER 96%, mF1S 32 contra 71 da divisão uniforme); a função segue como decodificador sobre um modelo de fronteiras (Etapa 3 V2) e com limiar ajustado na validação (Etapa 4) |
 | V3 | I3D × MediaPipe × HaMeR repetida no V-LIBRASIL (1.364 sinais, intérprete não visto; código em reproducao-comum) | Concluída em 17/12/2026 | I3D sai da entrada e o fine-tuning do I3D é descartado: MediaPipe + HaMeR vence em 9 de 9 comparações (RL 0,117 contra 0,061; McNemar p = 4,3e-23); levar MediaPipe + HaMeR para a Fase B |
+| V4 | Rosto e olhar (MediaPipe face mesh) somados a MediaPipe + HaMeR no V-LIBRASIL, intérprete não visto (código em reproducao-comum) | Concluída em 18/12/2026 | Adaptar: rosto + olhar piora a identificação de sinais isolados (LR 0,108 contra 0,117; McNemar p = 0,021); entram na Fase B só como ablação no CCD-TAAL |
 
 ## V1 — andamento
 
@@ -250,3 +251,67 @@ McNemar exato (MP+HaMeR × I3D, 4.086 vídeos):
 
 ### PARA A METODOLOGIA (Etapa 2, V3)
 Para verificar se a superioridade da representação baseada em pose sobre a representação RGB (I3D), observada no MINDS-Libras, se mantinha em condições mais próximas do uso pretendido, a comparação foi repetida no V-LIBRASIL (Rodrigues, 2021; licença CC BY-NC-ND 4.0, uso restrito à pesquisa e sem redistribuição). Foram usados 4.086 vídeos de 1.364 sinais isolados produzidos por 3 intérpretes, após a exclusão de 3 vídeos marcados como corrompidos pelo próprio conjunto. As features foram extraídas na taxa nativa (≈59,94 qps) com os mesmos extratores e parâmetros da comparação anterior; quadros em que o retângulo da mão, derivado dos pontos do ViTPose, tinha área nula foram tratados como mão ausente. O protocolo deixou um intérprete de fora: cada intérprete foi usado como teste com treino nos outros dois (no máximo 2 exemplos por sinal). Sobre o vetor agregado (média e desvio-padrão temporais) foram aplicados regressão logística, com regularização escolhida por validação agrupada por intérprete, e classificação por centroide com similaridade de cosseno usando 1 e 2 exemplos; a métrica foi o acerto balanceado. MediaPipe+HaMeR obteve o maior acerto nos três classificadores e nos três intérpretes de teste (regressão logística: 0,117 ± 0,020 contra 0,061 ± 0,032 do I3D; teste exato de McNemar, p = 4,3 × 10⁻²³), e o HaMeR isolado também superou o I3D em todos os casos. Com base nisso, o I3D foi retirado da entrada do modelo e seu ajuste fino foi descartado. Os valores absolutos não são comparáveis aos obtidos no MINDS-Libras (20 classes); o que se avalia é a ordem entre as representações, que se manteve.
+
+
+## V4 — rosto e olhar no V-LIBRASIL (18/12/2026)
+
+**Pergunta.** Features de rosto e de olhar somam a MediaPipe + HaMeR no reconhecimento de sinais
+isolados, com intérprete não visto?
+**Critério (definido antes de rodar).** Se MP + HaMeR + rosto + olhar for significativamente pior
+que MP + HaMeR (LR, McNemar exato, p < 0,05), rosto e olhar entram na Fase B só como ablação;
+caso contrário, entram na entrada do modelo, com ablação.
+Código no `reproducao-comum`: `reproducao_comum/comparacao/rosto.py`, `scripts/etapa2_v4_rosto_vlibrasil.py`
+(importa as funções do script da V3: protocolo idêntico). Resultados em `reproducao-comum/resultados/etapa2_v4/`.
+
+### Extração
+- MediaPipe HolisticLandmarker (o mesmo da V1) com `--face`: 478 pontos da face, incluindo as íris
+  (468–477). Pasta nova `features/mediapipe_face`; as features da V1–V3 não foram tocadas.
+- 4.086 vídeos, sem falhas, 11:57–12:31 (CPU, 16 em paralelo). Rosto presente em 100% dos quadros
+  no vídeo conferido; centro da íris entre os cantos do olho correto em 100% dos quadros (200 vídeos).
+
+### Features (DECISÃO PRÓPRIA; a base aponta a importância dos não manuais — Bragg et al. 2019 —
+mas não traz método)
+- rosto (68): 34 pontos de sobrancelhas, olhos, boca, nariz e queixo, centrados entre os olhos,
+  girados para tirar a inclinação da cabeça e escalados pela distância entre os olhos;
+- cabeça (3): inclinação e posição do nariz em relação aos olhos;
+- olhar (4): posição da íris ao longo e acima/abaixo de cada olho (aproximação 2D, não rastreador).
+- Por vídeo: média e desvio no tempo (rosto + cabeça: 142, + fração com rosto = 143; olhar: 8).
+
+### Resultados (acerto balanceado; média de 3 rodadas; acaso ≈ 0,0007)
+
+| Configuração | Dim. | Regr. logística | top-5 | 2 exemplos | 1 exemplo |
+|---|---|---|---|---|---|
+| **MediaPipe + HaMeR** | 880 | **0,117 ± 0,020** | **0,251** | **0,102** | **0,065** |
+| + olhar | 888 | 0,114 ± 0,018 | 0,245 | 0,103 | 0,065 |
+| + rosto | 1.023 | 0,110 ± 0,009 | 0,236 | 0,091 | 0,058 |
+| + rosto + olhar | 1.031 | 0,108 ± 0,010 | 0,236 | 0,091 | 0,058 |
+| rosto sozinho | 143 | 0,003 | 0,012 | 0,003 | 0,003 |
+| olhar sozinho | 8 | 0,001 | 0,005 | 0,000 | 0,002 |
+
+McNemar exato (contra MediaPipe + HaMeR, 3 rodadas juntas):
+
+| Acréscimo | LR (só acréscimo acerta / só referência acerta, p) | 2 exemplos |
+|---|---|---|
+| + rosto + olhar | 109 / 147, p = 0,021 | 67 / 114, p = 0,0006 |
+| + rosto | 111 / 143, p = 0,052 | 65 / 111, p = 0,0007 |
+| + olhar | 24 / 40, p = 0,06 | 8 / 5, p = 0,58 |
+
+### Decisão da V4
+- **Adaptar.** Pelo critério, rosto + olhar ficou significativamente pior (p = 0,021): fora da entrada
+  padrão; entram como **ablação no CCD-TAAL**, avaliados nas fronteiras de sentença e nas categorias.
+- O rosto quase não carrega a identidade do sinal isolado (0,003 sozinho); o olhar é neutro.
+  Hipótese não testada: as 143 dimensões do rosto somam ruído a um classificador com 2 exemplos por sinal.
+- A extração com `--face` passa a fazer parte do pipeline do CCD-TAAL (custo baixo).
+- Limitação: sinais isolados, de citação, não têm marcação de sentença, apontamentos nem boias;
+  o papel esperado do rosto e do olhar não é medido aqui.
+
+### PARA A METODOLOGIA (Etapa 2, V4)
+Para avaliar as modalidades não manuais, os 478 pontos da face estimados pelo MediaPipe foram
+convertidos em features de expressão (34 pontos de sobrancelhas, olhos, boca, nariz e queixo,
+normalizados pela posição e pela distância entre os olhos e corrigidos quanto à inclinação da
+cabeça), de orientação da cabeça e de olhar (posição relativa da íris em cada olho). No V-LIBRASIL,
+com o mesmo protocolo de intérprete não visto, somá-las a MediaPipe + HaMeR reduziu o acerto
+balanceado da regressão logística de 0,117 para 0,108 (teste exato de McNemar, p = 0,021); isoladas,
+ficaram próximas do acaso. Como sinais isolados não contêm a marcação de sentença nem as categorias
+em que se espera a contribuição do rosto e do olhar, essas modalidades foram mantidas como ablação
+nos dados contínuos do CCD-TAAL.
