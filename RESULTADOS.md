@@ -322,3 +322,16 @@ O valor "60000/1001 qps" veio do ffprobe de um único vídeo. Contando os 4.086 
 (1%, só o intérprete 3). Os resultados da V1 a V4 não mudam (vetor por vídeo = média e desvio no tempo);
 corrigidas só as frases sobre a taxa. Para a Fase B, a taxa comum da entrada fica registrada em
 `modelo-libras/docs/esquema_base.md` (seção 6) como decisão pendente.
+
+
+## V5 — rosto por grupo (25/12/2026): pergunta e regras, escritas antes de rodar
+
+- **Pergunta:** a V4 (rosto e olhar) baixou o acerto de 0,117 para 0,108 (p = 0,021). O que piorou foi o rosto, ou foram pontos demais para 2 exemplos por sinal?
+- **Código:** reproducao-comum, `scripts/etapa2_v5_rosto_por_grupo.py` e `configs/etapa2_v5.yaml`; as features são as da V4. A V4 não foi editada.
+- **O que roda:** corpo e mãos mais cada grupo sozinho (boca, 24 números por quadro; sobrancelhas e olhos, 36; cabeça, 3; olhar, 4); mais 9 descritores no lugar dos pontos crus; mais tudo cru
+  (a V4 refeita); e um controle, o rosto de outro vídeo do mesmo intérprete. Mesmo protocolo: 3 intérpretes, um fora por vez, McNemar por vídeo.
+- **Regras** (inteiras no topo do script): "pontos demais" se o cru piorar, os descritores não piorarem e ganharem do cru; "o rosto" se os descritores também piorarem; grupo que não piora ganha
+  linha própria na ablação do CCD-TAAL; a versão principal é a compacta se acertar mais que a crua.
+- **Um cuidado a mais:** a regressão logística do scikit-learn pode parar cedo demais com 1.364 classes. Tudo é feito também com a tolerância 1e-6; se as duas discordarem, vale essa.
+- Agrupar o rosto e usar descritores: **DECISÃO PRÓPRIA**. V-LIBRASIL: **FORA DA BASE**, só pesquisa. É sinal isolado: só diz quais grupos vale medir em Libras contínua. Não é resultado da
+  dissertação.
