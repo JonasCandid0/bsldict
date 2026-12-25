@@ -335,3 +335,26 @@ corrigidas só as frases sobre a taxa. Para a Fase B, a taxa comum da entrada fi
 - **Um cuidado a mais:** a regressão logística do scikit-learn pode parar cedo demais com 1.364 classes. Tudo é feito também com a tolerância 1e-6; se as duas discordarem, vale essa.
 - Agrupar o rosto e usar descritores: **DECISÃO PRÓPRIA**. V-LIBRASIL: **FORA DA BASE**, só pesquisa. É sinal isolado: só diz quais grupos vale medir em Libras contínua. Não é resultado da
   dissertação.
+
+
+## V5 — rosto por grupo: resultado (25/12/2026)
+
+4086 vídeos, 3 intérpretes, 1.364 sinais. Acerto balanceado, média das 3 rodadas; p do McNemar exato contra corpo+mãos, em (só com o acréscimo : só sem ele).
+
+| Entrada | colunas a mais | LR como na V4 | LR convergida | p (convergida) | centróide, 2 exemplos |
+|---|---|---|---|---|---|
+| corpo+mãos | — | 0.117 | 0.117 | — | 0.102 |
+| + boca | 48 | 0.117 | 0.120 | 0.393 (89 : 77) | 0.104 |
+| + sobrancelhas_olhos | 72 | 0.109 | 0.108 | 0.009 (72 : 108) | 0.096 |
+| + cabeca | 6 | 0.117 | 0.119 | 0.332 (30 : 22) | 0.103 |
+| + olhar | 8 | 0.114 | 0.119 | 0.497 (30 : 24) | 0.103 |
+| + compacto | 18 | 0.120 | 0.121 | 0.111 (59 : 42) | 0.103 |
+| + cru (a V4) | 151 | 0.108 | 0.107 | 0.007 (100 : 143) | 0.091 |
+| + cru de outro vídeo (controle, média de 3) | 151 | 0.089 | 0.088 | — | 0.082 |
+
+Cada grupo sozinho, sem corpo nem mãos (o acaso é 0,001): boca 0.005, sobrancelhas_olhos 0.003, cabeca 0.002, olhar 0.001, compacto 0.005, cru 0.005 (LR convergida).
+Passos até parar (mediana): 52 na LR como na V4, 166 na convergida.
+
+1. **Rosto ou pontos demais? PONTOS DEMAIS.** Com a LR da V4 seria: pontos demais.
+2. **Grupos com linha própria no CCD-TAAL:** boca, cabeca, olhar, compacto (p com Holm: boca 0.995, sobrancelhas_olhos 0.045, cabeca 0.995, olhar 0.995, compacto 0.444).
+3. **Versão principal do rosto no CCD-TAAL:** compacto.
